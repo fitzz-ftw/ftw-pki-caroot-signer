@@ -13,4 +13,4 @@ ftwpki.ca_root_signer.programms
     .. rubric:: Functions
 
     
-    .. autofunction:: prog_ca_root_singing
+    .. autofunction:: prog_ca_root_signing

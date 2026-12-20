@@ -70,8 +70,10 @@ The Signing Programm
 
 >>> config._paths #doctest: +ELLIPSIS +NORMALIZE_WHITESPACE
 {'config_path': ...Path('.../ftwpki'), 
- 'data_path': ...Path('.../ftwpki'), 
- 'passphrases': ...Path('.../ftwpki/.private'), 
+ 'data_path': ...Path('.../ftwpki'),
+  'ossl-db': ...Path('.../db'),
+ 'passphrases': ...Path('.../ftwpki/.private'),
+  'pki-localdb': ...Path('.../pkidb'),
  'zip': ...Path('.../ftwpki/.private')}
 
 >>> config.in_zip
@@ -93,7 +95,9 @@ The Signing Programm
  'certs': '#zip#', 
  'chains': '#zip#', 
  'passphrases': '#config#.private', 
- 'policies': '#zip#', 
+ 'policies': '#zip#',
+ 'ossl-db': 'db', 
+ 'pki-localdb': 'pkidb',
  'config_path': '#config#', 
  'data_path': '#data#'}
 
@@ -104,8 +108,7 @@ The Signing Programm
 b'-----BEGIN ENCRYPTED PRIVATE KEY---...'
 
 >>> config.fullchain #doctest: +ELLIPSIS +NORMALIZE_WHITESPACE
-[<Certificate(subject=<Name(...CN=Muster-Verband Bundesverband Root CA...)>, ...)>, 
- <Certificate(subject=<Name(...CN=Muster-Verband Bundesverband Root CA...)>, ...)>]
+[<Certificate(subject=<Name(...CN=Muster-Verband Bundesverband Root CA...)>, ...)>]
 
 >>> config.policy_files
 ['ca_root.policy']
@@ -254,6 +257,7 @@ Enter Password:
 .. !SECTION - Signing
 
 .. SECTION - Transferfile
+
 >>> from ftwpki.baselibs.package import PKIPackage
 
 >>> out_package = PKIPackage()
@@ -266,8 +270,7 @@ Enter Password:
 >>> out_package.fullchain.extend(config.fullchain)
 
 >>> out_package.fullchain #doctest: +NORMALIZE_WHITESPACE +ELLIPSIS
-[<Certificate(subject=<Name(...CN=Muster-Verband Bundesverband Root CA...)>, ...)>, 
- <Certificate(subject=<Name(...CN=Muster-Verband Bundesverband Root CA...)>, ...)>]
+[<Certificate(subject=<Name(...CN=Muster-Verband Bundesverband Root CA...)>, ...)>]
 
 >>> out_package.to_encrypt=True
 
@@ -295,10 +298,49 @@ b'Content-Transfer-Encoding: base64\n'
 .. SECTION - Database openssl compatible
 
 >>> from ftwpki.baselibs.openssl_comp import DbOpensslFile
->>> db_dir = Path("db")
+>>> db_dir = Path("db") #doctest: +SKIP
 
+
+>>> ossl_db_path = config.ossl_db_path                   
+>>> if not ossl_db_path.is_dir():                        
+...     ossl_db_path.mkdir(parents= True)                
+>>> ossl_db_file= DbOpensslFile(ossl_db_path/"index.txt")
+>>> ossl_db_file.add_record(record=cert_to_record(       
+...     cert = load_certificate_from_pem(signed_pem),    
+...     status = "V")                                    
+...     )                                                
 
 .. !SECTION - Database openssl compatible
+
+
+>>> from ftwpki.baselibs.sqlitedb.localdb import local_db_factory, create_database
+
+>>> from ftwpki.baselibs.db.db_certificates import CertificateEntry
+
+>>> _ = env.copy2cwd("local-db/sql-statements/create-index-table.sql", 
+...            "sql-statements/create-index-table.sql")
+
+>>> _ = env.copy2cwd("local-db/sql-statements/insert-cert-index.sql", 
+...            "sql-statements/insert-cert-index.sql")
+
+
+.. SECTION - Localdatabase, SQLite3
+
+>>> db_filename = "index.sqlite"
+>>> pki_localdb_path = config.pki_localdb_path
+>>> if not pki_localdb_path.is_dir():
+...      pki_localdb_path.mkdir(parents=True)
+>>> local_db =  local_db_factory()
+>>> local_db.sqlstatementsdir = Path("sql-statements")
+>>> local_db.sqlstatementsdir #doctest: +SKIP
+>>> pki_localdb_path / db_filename #doctest: +SKIP
+>>> if not (pki_localdb_path/db_filename).is_file():
+...       local_db.createDatabase = create_database
+>>> local_db.dbfile = pki_localdb_path / db_filename
+>>> signed_dict = CertificateEntry.from_x509(signed_cert).to_dict()
+>>> error, message = local_db.add_document({"payload": signed_dict})
+
+.. !SECTION - Localdatabase, SQLite3
 
 .. !SECTION - Programm Signing
 

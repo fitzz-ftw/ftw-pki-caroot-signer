@@ -97,6 +97,7 @@ known-first-party = ["ftwpki"]
 [tool.ruff.format]
 indent-style = "space"
 quote-style = "double"
+nested-string-quote-style = "alternating"
 
 [tool.pytest.ini_options]
 # Pytest-Optionen für die Testausführung

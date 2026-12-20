@@ -25,11 +25,13 @@ from ftwpki.baselibs.core import (
     load_csr_from_pem,
     load_private_key_from_pem,
 )
+from ftwpki.baselibs.db.db_certificates import CertificateEntry
 from ftwpki.baselibs.exceptions import PKIPolicyValidationError
 from ftwpki.baselibs.openssl_comp import DbOpensslFile
 from ftwpki.baselibs.passwd import PasswordManager
 from ftwpki.baselibs.policies import IntermediatePolicy
 from ftwpki.baselibs.signer import CertificateSigner
+from ftwpki.baselibs.sqlitedb.localdb import LocalDBProtocol, create_database, local_db_factory
 from ftwpki.baselibs.utils import report_error
 from ftwpki.baselibs.validate import ValidatorDN, validate_and_clamp_validity
 
@@ -108,19 +110,32 @@ def prog_ca_root_signing(argv: list[str] | None = None) -> int:
         # !SECTION - Transferfile
 
         # SECTION - Database openssl compatible
-        db_dir = Path("db")
-        if not db_dir.is_dir():
-            db_dir.mkdir(parents= True)
-        db_file= DbOpensslFile(db_dir/"index.txt")
-        db_file.add_record(record=cert_to_record(
+        ossl_db_path = config.ossl_db_path
+        ossl_db_path.mkdir(parents= True) if not ossl_db_path.is_dir() else ...
+        ossl_db_file= DbOpensslFile(ossl_db_path/"index.txt")
+        ossl_db_file.add_record(record=cert_to_record(
             cert = load_certificate_from_pem(signed_pem),
             status = "V")
             )
         #!SECTION - Database openssl compatible
+
+        # SECTION - Database pki sqlite3 localdb
+        db_filename = "index.sqlite"
+        pki_localdb_path = config.pki_localdb_path
+        pki_localdb_path.mkdir(parents=True) if not pki_localdb_path.is_dir() else ...   
+        local_db:LocalDBProtocol =  local_db_factory()
+        local_db.sqlstatementsdir = Path("sql-statements")
+        if not (pki_localdb_path/db_filename).is_file():
+              local_db.createDatabase = create_database
+        local_db.dbfile = pki_localdb_path / db_filename
+        signed_dict = CertificateEntry.from_x509(signed_cert).to_dict()
+        error, message = local_db.add_document({"payload": signed_dict})        
+        # !SECTION - Database pki sqlite3 localdb 
+
         return 0
     except PKIPolicyValidationError as e:
         report_error(e)
-        return 1
+        return 3
     except KeyboardInterrupt:
         return 2
     except Exception as e:

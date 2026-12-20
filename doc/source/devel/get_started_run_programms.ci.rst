@@ -23,6 +23,13 @@ The Signing Programm
 
 >>> cert_name = cert_path.name
 
+>>> _ = env.copy2cwd("local-db/sql-statements/create-index-table.sql", 
+...            "sql-statements/create-index-table.sql")
+
+>>> _ = env.copy2cwd("local-db/sql-statements/insert-cert-index.sql", 
+...            "sql-statements/insert-cert-index.sql")
+
+
 
 >>> def getpasswd(prompt:str)->str:
 ...     print(prompt)
@@ -108,7 +115,7 @@ the following arguments are required: -c/--cert/--certificate
 While policyvalidation following missmatch occurs:
     - [commonName]: DISALLOWED
     - [organizationalUnitName]: DISALLOWED
-1
+3
 
 
 >>> cmd_line = " --policy-name intermediate"
